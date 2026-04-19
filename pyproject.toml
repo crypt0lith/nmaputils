@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools", "setuptools_scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nmaputils"
+dynamic = ["version"]
+description = "Turn nmap scan output back into nmap-compatible target expressions"
+readme = "README.md"
+requires-python = ">=3.12,<4.0"
+authors = [{ name = "crypt0lith" }]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security"
+]
+dependencies = [
+    "lxml>=6.0.3",
+    "regex>=2026.4.4"
+]
+
+[project.scripts]
+addrall = "nmaputils.addrs:main"
+nmapxml = "nmaputils.xml:main"
+
+[tool.setuptools_scm]
+write_to = "nmaputils/_version.py"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nmaputils*"]
