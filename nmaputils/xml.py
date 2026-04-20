@@ -682,7 +682,15 @@ def main():
             port_expr = collapse_ports(all_ports)
         out_pairs.extend((port_expr, addr_expr) for addr_expr in collapse_addrs(addrs))
     if out_pairs:
-        print(*map(ifs.join, out_pairs[::-1]), sep=sep, end=end)
+
+        def safe_emit(s: str, /):
+            if not s:
+                raise ValueError
+            if s[0] == "-":
+                return "0" + s
+            return s
+
+        print(*(ifs.join(map(safe_emit, x)) for x in out_pairs[::-1]), sep=sep, end=end)
 
 
 if __name__ == "__main__":
