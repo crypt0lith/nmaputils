@@ -7,30 +7,63 @@ except ImportError:
 import sys
 from types import ModuleType
 
-from . import addrs, xml
+
+def _wrap_dir_impl(mod: ModuleType, /):
+    wrapped = _DirImpl(mod.__name__)
+    vars(wrapped).update(vars(mod))
+    sys.modules[mod.__name__] = wrapped
+    return wrapped
 
 
 class _DirImpl(ModuleType):
-    def __init__(self, /, *args, **kwargs):
-        name = args[0]
-        namespace = vars(sys.modules[name])
-        super().__init__(*args, **kwargs)
-        vars(self).update(namespace)
+    def __setattr__(self, name, value, /):
+        if (
+            isinstance(value, ModuleType)
+            and not isinstance(value, _DirImpl)
+            and value.__name__ == f"{self.__name__}.{name}"
+        ):
+            value = _wrap_dir_impl(value)
+        return super().__setattr__(name, value)
 
-    def __dir__(self):
+    def __dir__(self, /):
         attrs = "__module__", "__name__"
-        return sorted(
-            k
-            for k, v in self.__dict__.items()
-            if (k[:2] == "__" == k[-2:])
-            or not any(hasattr(v, attr) for attr in attrs)
-            or any(
-                (getattr(v, attr, None) or "").startswith(self.__name__)
-                for attr in attrs
-            )
-        )
+        out = set()
+        for k, v in vars(self).items():
+            if k[:2] == "__" == k[-2:]:
+                out.add(k)
+                if k == "__all__":
+                    out.update(v)
+                continue
+            is_toplevel = None
+            for attr in attrs:
+                try:
+                    if (getattr(v, attr) or "").startswith(self.__name__):
+                        out.add(k)
+                        break
+                    else:
+                        is_toplevel = False
+                except AttributeError:
+                    is_toplevel = (
+                        True
+                        if is_toplevel is None
+                        else True and is_toplevel
+                    )
+            else:
+                if is_toplevel:
+                    out.add(k)
+        return sorted(out)
 
 
-addrs = sys.modules[addrs.__name__] = _DirImpl(addrs.__name__)
-xml = sys.modules[xml.__name__] = _DirImpl(xml.__name__)
+def __getattr__(name, /):
+    if name in __all__:
+        from importlib import import_module
+
+        import_module(f".{name}", __name__)
+        submodule = sys.modules[f"{__name__}.{name}"]
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    return globals().setdefault(name, submodule)
+
+
 sys.modules[__name__] = _DirImpl(__name__)
+vars(sys.modules[__name__]).update(globals())
