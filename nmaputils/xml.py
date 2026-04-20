@@ -189,12 +189,12 @@ class _IntCmpMatcher:
 
 
 class _XPathBuilder:
-    def __init__(self, name: str):
+    def __init__(self, name: str, /):
         if not isinstance(name, str):
-            raise ValueError
+            raise TypeError
         self.name = name
         self._attrib: dict[str, Optional[Set[str]]] = {}
-        self._subelements: list[_XPathBuilder] = []
+        self._subelements: dict[str, Self] = {}
 
     def __str__(self):
         s = self.name
@@ -204,29 +204,36 @@ class _XPathBuilder:
             else:
                 attr_expr = " or ".join(f"@{attr}={x!r}" for x in xs)
             s += "[%s]" % attr_expr
-        for subelement in self._subelements:
+        for subelement in self._subelements.values():
             s += "[%s]" % str(subelement)
         return s
 
-    def add_subelement(self, name: str) -> Self:
+    def __getitem__(self, name: str, /):
         try:
-            idx = next(i for i, s in enumerate(self._subelements) if s.name == name)
-        except StopIteration:
-            pass
-        else:
-            del self._subelements[idx]
-        subelement = self.__class__(name)
-        self._subelements.append(subelement)
-        return subelement
+            return self._subelements[name]
+        except Exception as e:
+            e.__suppress_context__ = True
+            raise
+
+    def __contains__(self, value: str, /):
+        return value in self._subelements
+
+    def keys(self):
+        return self._subelements.keys()
+
+    def add_subelement(self, name: str, /) -> Self:
+        return self._subelements.setdefault(name, self.__class__(name))
 
     @overload
-    def get_subelement[_T](self, name: str, default: _T = ...) -> Union[Self, _T]: ...
+    def get_subelement[_T](
+        self, name: str, default: _T = ..., /
+    ) -> Union[Self, _T]: ...
 
     @overload
-    def get_subelement(self, name: str, default=None) -> Optional[Self]: ...
+    def get_subelement(self, name: str, default=None, /) -> Optional[Self]: ...
 
-    def get_subelement(self, name: str, default=None):
-        return next((s for s in self._subelements if s.name == name), default)
+    def get_subelement(self, name: str, default=None, /):
+        return self._subelements.get(name, default)
 
     def add_attrs(self, *args: str, **kwargs: Optional[Union[str, Set[str]]]):
         type_err = lambda typ, val: TypeError(
@@ -252,8 +259,8 @@ class _XPathBuilder:
         return mappingproxy(self._attrib)
 
     @property
-    def subelements(self):
-        return tuple(self._subelements)
+    def subelements(self) -> tuple[Self, ...]:
+        return tuple(self._subelements.values())
 
 
 type _NestedDict[_KT, _VT] = defaultdict[_KT, defaultdict[_KT, _VT]]
