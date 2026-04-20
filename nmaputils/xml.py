@@ -360,8 +360,7 @@ def parse_args():
     parser = argparse.ArgumentParser(
         allow_abbrev=False,
         argument_default=argparse.SUPPRESS,
-        description="""\
-        collapse nmap XML scan results into (port,host) expression pairs""",
+        description="collapse nmap XML scan results into (port,host) expression pairs",
     )
     parser.add_argument(
         dest="files",
@@ -369,10 +368,7 @@ def parse_args():
         metavar="FILE",
         type=argparse.FileType("r"),
         default=[sys.stdin],
-        help="""\
-        nmap scan results
-        (file, xml)
-        (default: stdin)""",
+        help="nmap scan results (file, xml) (default: stdin)",
     )
     parser.add_argument(
         "-0",
@@ -422,12 +418,11 @@ def parse_args():
         choices=("never", "always", "auto"),
         default="auto",
         help="""\
-        when to prepend '[PSTU]:' prefix.
+        when to prepend '[PSTU]:' prefix in generated port expressions.
+        choices=(%(choices)s) (default: %(default)s)
         never: do not add prefixes, collapse ports into a single expression.
         always: add prefixes.
-        auto: add prefixes, except when tcp is the only protocol.
-        choices=(%(choices)s)
-        (default: %(default)s)""",
+        auto: add prefixes, except when tcp is the only protocol.""",
     )
 
     portstate_opts = parser.add_argument_group("port state options")
@@ -438,9 +433,7 @@ def parse_args():
         "--complement",
         dest="state_mask",
         action="store_false",
-        help="""\
-        include the complement of the given port states,
-        eg. '-c --closed' => {'open','filtered','open|filtered'}""",
+        help="include the complement of the given port states, eg. '-c --closed' => {'open','filtered','open|filtered'}",
     )
     portstate_mask_group.add_argument(
         "--exact",
@@ -448,8 +441,7 @@ def parse_args():
         action="store_true",
         help="""\
         include only the exact given port states.
-        otherwise, also includes ambiguous states,
-        eg. '--filtered' => {'filtered','open|filtered','closed|filtered'}""",
+        otherwise, also includes ambiguous states, eg. '--filtered' => {'filtered','open|filtered','closed|filtered'}""",
     )
 
     for state, value in PORT_STATE.items():
