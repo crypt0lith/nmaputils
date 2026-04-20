@@ -158,12 +158,12 @@ def octets_to_int(octets: Iterable[int], /):
         >>> octets_to_int([127, 0, 0, 1])
         2130706433
     """
-    return reduce(op.or_, map(op.lshift, octets, [24, 16, 8, 0]))
+    o1, o2, o3, o4 = octets
+    return (o1 << 24) | (o2 << 16) | (o3 << 8) | o4
 
 
 def int_to_octets(x: int, /) -> TupleOf4[int]:
-    o1, o2, o3, o4 = map((0xFF).__rand__, map(x.__rshift__, [24, 16, 8, 0]))
-    return o1, o2, o3, o4
+    return (x >> 24) & 0xFF, (x >> 16) & 0xFF, (x >> 8) & 0xFF, x & 0xFF
 
 
 def ipv4_to_int(addr: str) -> int:
@@ -171,7 +171,8 @@ def ipv4_to_int(addr: str) -> int:
 
 
 def int_to_ipv4(x: int, /) -> str:
-    return "%d.%d.%d.%d" % int_to_octets(x)
+    o1, o2, o3, o4 = int_to_octets(x)
+    return f"{o1}.{o2}.{o3}.{o4}"
 
 
 def expand_addrs(addrs: Iterable[str], /) -> Iterator[str]:
