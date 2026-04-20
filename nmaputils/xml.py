@@ -374,7 +374,7 @@ def parse_args():
         "-0",
         "--null",
         dest="sep",
-        const=("\0", "\0", ""),
+        const=("\0" * 3),
         action="store_const",
         help="separate output items with null character instead of whitespace",
     )
