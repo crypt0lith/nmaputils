@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nmaputils"
 dynamic = ["version"]
-description = "Turn nmap scan output back into nmap-compatible target expressions"
+description = "Utilities for generating nmap target expressions"
 readme = "README.md"
 requires-python = ">=3.12,<4.0"
 authors = [{ name = "crypt0lith" }]
