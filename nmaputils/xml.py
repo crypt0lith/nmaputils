@@ -65,7 +65,9 @@ PORT_PROTOCOL = mappingproxy({"tcp": "T", "udp": "U", "sctp": "S", "ip": "P"})
 def collapse_ports(iterable: Iterable[int], /) -> str:
     values = sorted(iterable)
     if not values:
-        return "-"
+        # 0 is ephemeral port, and wouldn't get hit by nmap scans
+        # retval is falsy but valid port expr
+        return "0"
     start = prev = values[0]
     end = values[-1]
     if start < 0 or end > 0xFFFF:
@@ -85,7 +87,7 @@ def collapse_ports(iterable: Iterable[int], /) -> str:
             f"{i}"
             if i == j
             else "{i}-{j}".format(
-                i=("" if i == 0 else i),
+                i=("" if i <= 1 else i),
                 j=("" if j == 0xFFFF else j),
             )
         )
