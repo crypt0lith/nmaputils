@@ -1,5 +1,6 @@
 __all__ = [
     "collapse_ports",
+    "expand_ports",
     "parse_xml",
     "PORT_PROTOCOL",
     "PortState",
@@ -60,6 +61,23 @@ PORT_STATE = mappingproxy(
 )
 
 PORT_PROTOCOL = mappingproxy({"tcp": "T", "udp": "U", "sctp": "S", "ip": "P"})
+
+
+def expand_ports(expr: str, /) -> list[int]:
+    out = set()
+    for s in expr.split(","):
+        start, sep, stop = s.rpartition("-")
+        if sep:
+            r = range(int(start), int(stop) + 1)
+            if r.start < 0 or r.stop > 0xFFFF + 1:
+                raise ValueError("not all values in range [0, 65535]")
+            out.update(r)
+        else:
+            x = int(stop)
+            if not 0 <= x <= 0xFFFF:
+                raise ValueError(f"value not in range [0, 65535]: {x}")
+            out.add(x)
+    return sorted(out)
 
 
 def collapse_ports(iterable: Iterable[int], /) -> str:
