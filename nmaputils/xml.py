@@ -292,6 +292,7 @@ class _ParseXmlKwargsDict(TypedDict, total=False):
     reason: Iterable[str]
     reason_ttl: Iterable[str]
     service: Iterable[str]
+    extraports: bool
 
 
 def parse_xml(
@@ -379,6 +380,44 @@ def parse_xml(
         addr = host.xpath("string(address/@addr)")
         for port in host.xpath(f"ports/{port_xpath_s}"):
             d[addr][port.attrib["protocol"]].add(int(port.attrib["portid"]))
+    if kwargs.keys().isdisjoint(
+        {"reason_ttl", "service"}  # attrs n/a for extraports; skip if supplied
+    ) and kwargs.get("extraports"):
+        host_xpath2 = _XPathBuilder("host")
+        port_list_xpath2 = host_xpath2.add_subelement("ports")
+        try:
+            working_xpath = port_list_xpath2
+            for elname, attr_name in [
+                ("extraports", "state"),
+                ("extrareasons", "reason"),
+            ]:
+                if attr_name in kwargs:
+                    add_matching_port_attrs(
+                        elname,
+                        attr_name,
+                        kwargs[attr_name],
+                        _WildcardMatcher,
+                        working_xpath,
+                    )
+                    working_xpath = working_xpath[elname]
+                else:
+                    working_xpath = working_xpath.add_subelement(elname)
+            add_matching_port_attrs(
+                "extrareasons",
+                "proto",
+                protocols,
+                _WildcardMatcher,
+                port_list_xpath2["extraports"],
+            )
+        except ValueError as e:
+            if "match list empty" not in str(e):
+                raise
+        else:
+            extraports_xpath_s = str(port_list_xpath2["extraports"])
+            for host in root.xpath(str(host_xpath2)):
+                addr = host.xpath("string(address/@addr)")
+                for er in host.xpath(f"ports/{extraports_xpath_s}/extrareasons"):
+                    d[addr][er.attrib["proto"]].update(expand_ports(er.attrib["ports"]))
     return {
         addr: {proto: frozenset(ports) for proto, ports in proto_d.items()}
         for addr, proto_d in d.items()
@@ -408,6 +447,13 @@ def parse_args():
         const=("\0" * 3),
         action="store_const",
         help="separate output items with null character instead of whitespace",
+    )
+    parser.add_argument(
+        "-x",
+        "--extraports",
+        dest="extraports",
+        action="store_true",
+        help="check the 'extraports' subelement for additional matches",
     )
 
     csv = lambda s: filter(None, s.split(","))
@@ -636,7 +682,7 @@ def main():
             port_expr = collapse_ports(all_ports)
         out_pairs.extend((port_expr, addr_expr) for addr_expr in collapse_addrs(addrs))
     if out_pairs:
-        print(*map(ifs.join, out_pairs), sep=sep, end=end)
+        print(*map(ifs.join, out_pairs[::-1]), sep=sep, end=end)
 
 
 if __name__ == "__main__":
