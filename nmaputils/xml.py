@@ -315,21 +315,27 @@ def parse_xml(
         attr_name: str,
         patterns: Iterable[str],
         factory: Callable[..., Callable[[str], bool]],
+        xpath_builder: Optional[_XPathBuilder] = None,
     ):
-        subelement = port_xpath.get_subelement(elname)
+        if xpath_builder is None:
+            xpath_builder = port_xpath
+        xpath = "host[address]/ports/"
+        if xpath_builder.name != "ports":
+            xpath += f"{xpath_builder.name}/"
+        xpath += f"{elname}/@{attr_name}"
+        subelement = xpath_builder.get_subelement(elname)
         if subelement is None:
-            subelement = port_xpath.add_subelement(elname)
-        xpath = f"host[address]/ports/port/{elname}/@{attr_name}"
-        matched: list[str]
-        [*matched] = filter(factory(*patterns), root.xpath(xpath))
+            subelement = xpath_builder.add_subelement(elname)
+        matcher = factory(*patterns)
+        matched: list[str] = [x for x in root.xpath(xpath) if matcher(x)]
         if not matched:
             raise ValueError("match list empty")
         subelement.add_attrs(**{attr_name: set(matched)})
 
-    for (elname, attr_name), key, factory in [
-        (("state", "reason"), None, _WildcardMatcher),
-        (("state", "reason_ttl"), None, _IntCmpMatcher),
-        (("service", "name"), "service", _WildcardMatcher),
+    for elname, attr_name, key, factory in [
+        ("state", "reason", None, _WildcardMatcher),
+        ("state", "reason_ttl", None, _IntCmpMatcher),
+        ("service", "name", "service", _WildcardMatcher),
     ]:
         patterns: Optional[Iterable[str]] = kwargs.get(key or attr_name)
         if patterns is None:
@@ -341,13 +347,11 @@ def parse_xml(
                 return {}
             raise
     d: _NestedDict[str, set[int]] = defaultdict(lambda: defaultdict(set))
-    host_xpath_s = str(host_xpath)
     port_xpath_s = str(port_xpath)
-    for host in root.xpath(host_xpath_s):
+    for host in root.xpath(str(host_xpath)):
         addr = host.xpath("string(address/@addr)")
-        [ports] = host.xpath("ports")
-        for elem in ports.xpath(port_xpath_s):
-            d[addr][elem.attrib["protocol"]].add(int(elem.attrib["portid"]))
+        for port in host.xpath(f"ports/{port_xpath_s}"):
+            d[addr][port.attrib["protocol"]].add(int(port.attrib["portid"]))
     return {
         addr: {proto: frozenset(ports) for proto, ports in proto_d.items()}
         for addr, proto_d in d.items()
